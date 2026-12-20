@@ -1,23 +1,483 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="en">
 <head>
-  <meta charset="utf-8">
+  <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>VoxGraph — Coming Soon</title>
+  <meta name="theme-color" content="#10110f">
+  <title>VoxGraph — Alignment tool for every scenario</title>
+  <meta name="description" content="VoxGraph is a vocal alignment tool with time-stretching, per-source pitch correction, a visual node canvas and ARA 2 support.">
   <style>
-    html, body { height: 100%; margin: 0; }
-    body {
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      background: #0f1115; color: #e8eaf0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
-      text-align: center;
+    :root {
+      --bg: #111111;
+      --surface: #1b1b1b;
+      --surface-2: #242424;
+      --text: #f4f0e8;
+      --muted: #b7b2aa;
+      --line: rgba(255,255,255,.16);
+      --accent: #ff8b45;
+      --accent-ink: #151515;
+      --max: 1180px;
+      --radius: 16px;
     }
-    h1 { font-size: clamp(2.5rem, 8vw, 5rem); margin: 0 0 .5rem; letter-spacing: -0.02em; }
-    p { margin: 0; color: #9aa1b2; font-size: 1.1rem; }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Arial Rounded MT Bold", "Helvetica Neue", Helvetica, Arial, sans-serif;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; text-decoration: none; }
+    button, a { -webkit-tap-highlight-color: transparent; }
+    .wrap { width: min(var(--max), calc(100% - 56px)); margin: 0 auto; }
+    .nav {
+      height: 82px; display: flex; align-items: center; justify-content: space-between;
+      border-bottom: 1px solid var(--line);
+    }
+    .brand { font-size: 20px; font-weight: 700; letter-spacing: -.045em; }
+    .brand-mark { color: inherit; }
+    .nav-links { display: flex; align-items: center; gap: 32px; color: var(--muted); font-size: 14px; }
+    .nav-links a:hover { color: var(--text); }
+    .nav-cta, .button {
+      display: inline-flex; justify-content: center; align-items: center; gap: 9px;
+      background: var(--accent); color: var(--accent-ink); font-weight: 700;
+      border-radius: 999px; padding: 13px 20px; font-size: 14px;
+      transition: transform .2s ease, background .2s ease;
+    }
+    .nav-cta:hover, .button:hover { transform: translateY(-2px); background: #e5ed85; }
+    .hero { padding: 112px 0 96px; text-align: center; }
+    .eyebrow {
+      display: inline-flex; align-items: center; gap: 9px; color: var(--muted);
+      font-size: 12px; text-transform: uppercase; letter-spacing: .12em; font-weight: 600;
+    }
+    .eyebrow::before { content: ""; width: 22px; height: 1px; background: currentColor; }
+    h1 {
+      max-width: 900px; margin: 26px auto 22px; font-size: clamp(44px, 7vw, 78px);
+      line-height: 1.04; letter-spacing: -.035em; font-weight: 700;
+    }
+    .hero h1 span { color: inherit; }
+    .hero-copy { max-width: 620px; margin: 0 auto; color: var(--muted); font-size: 17px; }
+    .hero-actions { display: flex; justify-content: center; align-items: center; gap: 20px; margin-top: 36px; flex-wrap: wrap; }
+    .text-link { color: var(--muted); font-size: 13px; border-bottom: 1px solid var(--line); padding: 10px 0; }
+    .hero-visual {
+      margin: 88px auto 0; max-width: 1020px; aspect-ratio: 16 / 9; position: relative;
+      border: 1px solid var(--line); border-radius: 18px; overflow: hidden;
+      touch-action: none; user-select: none; cursor: grab;
+      background:
+        radial-gradient(ellipse at 50% 46%, rgba(255,255,255,.07), transparent 42%),
+        linear-gradient(135deg, #242424, #151515 55%, #202020);
+      box-shadow: 0 35px 100px rgba(0,0,0,.32);
+    }
+    .visual-grid {
+      position: absolute; inset: 0; opacity: .3;
+      background-image: linear-gradient(rgba(255,255,255,.07) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.07) 1px, transparent 1px);
+      background-size: 42px 42px;
+    }
+    .graph-line { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .node {
+      position: absolute; width: 190px; padding: 14px; text-align: left;
+      cursor: grab; touch-action: none; user-select: none; z-index: 2;
+      background: rgba(28,28,28,.96); border: 1px solid rgba(255,255,255,.32);
+      border-radius: 12px; box-shadow: 0 12px 32px rgba(0,0,0,.28);
+    }
+    .node small { display: block; color: var(--muted); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; margin-bottom: 8px; }
+    .node strong { font-size: 12px; font-weight: 650; }
+    .wave { height: 22px; display: flex; align-items: center; gap: 3px; margin-top: 10px; }
+    .wave i { display: block; width: 3px; border-radius: 3px; background: #bdbdbd; opacity: .8; }
+    .node-a { left: 9%; top: 17%; }
+    .node-b { right: 10%; top: 18%; }
+    .node-c { left: 39%; bottom: 13%; }
+    .node.dragging { cursor: grabbing; z-index: 5; border-color: #eeeeee; box-shadow: 0 18px 42px rgba(0,0,0,.42); }
+    .canvas-hint {
+      position: absolute; top: 17px; right: 20px; z-index: 3;
+      color: rgba(242,241,235,.58); font-size: 10px; letter-spacing: .08em;
+      text-transform: uppercase; pointer-events: none;
+    }
+    .visual-label { position: absolute; bottom: 18px; left: 22px; color: rgba(242,241,235,.5); font-size: 10px; letter-spacing: .12em; text-transform: uppercase; }
+    section { padding: 104px 0; border-top: 1px solid var(--line); }
+    .section-head { display: flex; justify-content: space-between; align-items: end; gap: 30px; margin-bottom: 38px; }
+    .section-kicker { color: var(--muted); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .12em; }
+    h2 { margin: 14px 0 0; font-size: clamp(34px, 5vw, 54px); line-height: 1.08; letter-spacing: -.045em; font-weight: 650; }
+    .section-intro { max-width: 390px; color: var(--muted); font-size: 14px; margin: 0 0 4px; }
+    .features { display: grid; grid-template-columns: repeat(2, 1fr); gap: 22px; }
+    .feature {
+      min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius);
+      background: var(--surface); transition: border-color .2s ease, transform .2s ease;
+    }
+    .feature:hover { border-color: rgba(255,255,255,.32); transform: translateY(-3px); }
+    .feature-media {
+      aspect-ratio: 16 / 9; border-radius: 11px; overflow: hidden; position: relative;
+      background: linear-gradient(135deg, #292d25, #171a16);
+      border: 1px solid rgba(255,255,255,.05);
+    }
+    .feature-media img { display: block; width: 100%; height: 100%; object-fit: cover; }
+    .placeholder {
+      position: absolute; inset: 0; display: grid; place-items: center; color: rgba(255,255,255,.58);
+      font-size: 11px; letter-spacing: .1em; text-transform: uppercase;
+      background: radial-gradient(circle at center, rgba(255,255,255,.06), transparent 55%);
+    }
+    .feature-meta { display: flex; justify-content: space-between; gap: 12px; padding: 18px 5px 7px; }
+    .feature-number { color: var(--muted); font-size: 11px; letter-spacing: .08em; }
+    .feature h3 { margin: 6px 0 0; font-size: 19px; letter-spacing: -.035em; }
+    .feature p { margin: 9px 5px 10px; max-width: 510px; color: var(--muted); font-size: 13px; }
+    .audio-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .audio-card { padding: 23px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+    .audio-card h3 { margin: 0 0 7px; font-size: 18px; letter-spacing: -.03em; }
+    .audio-card p { margin: 0 0 20px; color: var(--muted); font-size: 13px; }
+    .audio-placeholder {
+      min-height: 112px; border: 1px dashed rgba(255,255,255,.25); border-radius: 12px;
+      display: grid; place-items: center; color: var(--muted); font-size: 12px; text-align: center; padding: 20px;
+    }
+    .audio-card iframe { display: block; width: 100%; height: 166px; border: 0; border-radius: 10px; }
+    .pricing { display: grid; grid-template-columns: 1.1fr .9fr; gap: 30px; align-items: center; }
+    .price-card { padding: 34px; border-radius: 22px; background: #e5e5e5; color: #151515; }
+    .price-label { font-size: 11px; font-weight: 800; letter-spacing: .15em; text-transform: uppercase; opacity: .7; }
+    .price { display: flex; align-items: baseline; gap: 13px; margin: 18px 0 4px; }
+    .price strong { font-size: clamp(46px, 6vw, 68px); line-height: 1; letter-spacing: -.075em; }
+    .price del { font-size: 18px; opacity: .58; }
+    .saving { display: inline-block; margin-top: 12px; padding: 6px 10px; border: 1px solid rgba(23,25,14,.25); border-radius: 99px; font-size: 11px; font-weight: 800; }
+    .price-card .button { margin-top: 28px; background: var(--accent-ink); color: var(--text); }
+    .price-note { margin: 15px 0 0; font-size: 11px; opacity: .68; }
+    .delivery { padding: 28px 0 28px 28px; border-left: 1px solid var(--line); }
+    .delivery h3 { margin: 0 0 12px; font-size: 22px; letter-spacing: -.04em; }
+    .delivery p { color: var(--muted); font-size: 14px; }
+    .delivery-date { margin-top: 25px; color: var(--text); font-size: 26px; font-weight: 650; letter-spacing: -.035em; }
+    .footer { padding: 32px 0 42px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; gap: 20px; color: var(--muted); font-size: 11px; }
+    .footer strong { color: var(--text); }
+    @media (max-width: 720px) {
+      .wrap { width: min(100% - 40px, var(--max)); }
+      .nav { height: 66px; }
+      .nav-links { gap: 15px; }
+      .nav-links a:not(.nav-cta) { display: none; }
+      .nav-cta { padding: 10px 15px; font-size: 12px; }
+      .hero { padding: 84px 0 68px; }
+      .hero-copy { font-size: 14px; }
+      .hero-visual { margin-top: 50px; aspect-ratio: 4 / 3; }
+      .node { width: 132px; padding: 10px; }
+      .node strong { font-size: 10px; }
+      .node-a { left: 4%; top: 15%; }
+      .node-b { right: 4%; top: 15%; }
+      .node-c { left: calc(50% - 66px); bottom: 10%; }
+      .section-head { display: block; }
+      .section-intro { margin-top: 18px; }
+      section { padding: 76px 0; }
+      .features, .audio-grid, .pricing { grid-template-columns: 1fr; }
+      .feature h3 { font-size: 17px; }
+      .delivery { border-left: 0; border-top: 1px solid var(--line); padding: 25px 0 0; }
+      .price-card { padding: 27px; }
+      .footer { flex-direction: column; }
+    }
+  
+    /* Handmade studio character */
+    .hero h1 { position: relative; }
+    .hero h1::after {
+      content: ""; display: block; width: min(220px, 42vw); height: 13px;
+      margin: 12px auto 0;
+      background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 16'%3E%3Cpath d='M4 10 C42 1 68 15 112 7 S190 3 236 8' fill='none' stroke='%23ff8b45' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E") center/100% 100% no-repeat;
+      transform: rotate(-1.8deg);
+    }
+    .eyebrow { color: #ff9b5e !important; }
+    .hero-visual {
+      background:
+        radial-gradient(circle at 18% 24%, rgba(255,139,69,.16), transparent 18%),
+        radial-gradient(circle at 82% 70%, rgba(75,165,255,.15), transparent 23%),
+        radial-gradient(circle at 60% 18%, rgba(177,130,255,.12), transparent 20%),
+        linear-gradient(135deg, #242321, #151515 55%, #202020) !important;
+      border: 1px solid rgba(255,255,255,.2) !important;
+      transform: rotate(-.45deg);
+      box-shadow: 0 24px 70px rgba(0,0,0,.28);
+    }
+    .hero-visual::before {
+      content: "MAKE SOME NOISE";
+      position: absolute; z-index: 2; top: 18px; left: 22px;
+      padding: 7px 12px; color: #171717; background: #ffb36f;
+      font-size: 10px; font-weight: 800; letter-spacing: .12em;
+      transform: rotate(-4deg); border: 2px solid #171717;
+      border-radius: 3px;
+    }
+    .hero-visual::after {
+      content: "✳";
+      position: absolute; z-index: 2; right: 28px; top: 14px;
+      color: #79c6ff; font-size: 42px; transform: rotate(13deg);
+      text-shadow: 2px 2px 0 #151515;
+    }
+    .node {
+      border-radius: 7px !important;
+      border: 1.5px solid rgba(255,255,255,.5) !important;
+      box-shadow: 4px 5px 0 rgba(0,0,0,.35);
+    }
+    .node:nth-of-type(1) { background: #f3a35f !important; color: #181818 !important; }
+    .node:nth-of-type(2) { background: #7bc5f4 !important; color: #171717 !important; }
+    .node:nth-of-type(3) { background: #c5a1ed !important; color: #171717 !important; }
+    .node small { color: rgba(0,0,0,.65) !important; }
+    .node.dragging { border-color: #fff !important; }
+    .feature {
+      background: linear-gradient(145deg, rgba(255,255,255,.035), rgba(255,255,255,.012));
+      border-radius: 10px 18px 12px 16px !important;
+    }
+    .feature:nth-child(3n+1) { border-top: 3px solid #ff9858; }
+    .feature:nth-child(3n+2) { border-top: 3px solid #78bff0; }
+    .feature:nth-child(3n) { border-top: 3px solid #b99ae8; }
+    .feature-media {
+      border-radius: 8px 15px 9px 13px !important;
+      background-color: #202020;
+    }
+    .feature-number { color: #ffad70 !important; font-weight: 700; }
+    .section-kicker { color: #ffad70 !important; }
+    .price-card {
+      background: #ffad7a !important;
+      color: #171717 !important;
+      border: 2px solid #171717;
+      box-shadow: 7px 7px 0 #5a3a2b;
+      transform: rotate(-.6deg);
+    }
+    .price-card .button { background: #171717 !important; color: #fff !important; }
+    .scribble-note {
+      display: inline-block; margin: 22px 0 0; padding: 7px 12px;
+      border: 2px solid currentColor; border-radius: 48% 52% 45% 55%;
+      color: #9bd7ff; font-size: 12px; font-weight: 700;
+      transform: rotate(-5deg);
+    }
+    .section-heading { position: relative; }
+    .section-heading::after {
+      content: ""; display: block; width: 94px; height: 8px; margin-top: 12px;
+      background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 110 12'%3E%3Cpath d='M3 8 Q28 1 52 7 T107 5' fill='none' stroke='%237bc5f4' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E") center/100% 100% no-repeat;
+      transform: rotate(-2deg);
+    }
+    a, button { transition: transform .18s ease, opacity .18s ease, background .18s ease; }
+    .button:hover { transform: translateY(-2px) rotate(-1deg); }
+    footer { color: #a8a39b; }
+    @media (max-width: 680px) {
+      .hero-visual { transform: none; }
+      .price-card { transform: none; }
+      .hero-visual::before { font-size: 8px; top: 12px; left: 12px; }
+    }
+
   </style>
 </head>
 <body>
-  <h1>VoxGraph</h1>
-  <p>Coming Soon</p>
+  <header class="wrap nav">
+    <a class="brand" href="#" aria-label="VoxGraph home">Vox<span class="brand-mark">Graph</span></a>
+    <nav class="nav-links" aria-label="Main navigation">
+      <a href="#features">Features</a>
+      <a href="#audio">Audio examples</a>
+      <a href="#pricing">Pre-order</a>
+      <a class="nav-cta" href="#pricing">Get VoxGraph <span aria-hidden="true">↗</span></a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero wrap">
+      <div class="eyebrow">Vocal alignment · Time-stretching · Autotune</div>
+      <h1>Alignment tool for <span>every scenario.</span></h1>
+      <p class="hero-copy">Align multiple vocal takes, shape timing, and apply pitch correction to each vocal source — all inside a visual canvas built for complex vocal arrangements.</p>
+      <div class="hero-actions">
+        <a class="button" href="#pricing">Pre-order VoxGraph <span aria-hidden="true">↗</span></a>
+        <a class="text-link" href="#features">Explore features ↓</a>
+      </div>
+
+      <!-- Replace this illustrative graph with the main VoxGraph product screenshot when available. -->
+      <div class="hero-visual" role="img" aria-label="Illustrative node graph representing a vocal arrangement">
+        <div class="visual-grid"></div>
+        <svg class="graph-line" viewBox="0 0 1000 560" preserveAspectRatio="none" aria-hidden="true">
+          <path id="edge-a" d="" fill="none" stroke="#9b9b9b" stroke-width="2" stroke-opacity=".7"/>
+          <path id="edge-b" d="" fill="none" stroke="#9b9b9b" stroke-width="2" stroke-opacity=".7"/>
+          <circle id="port-a" r="5" fill="#f4f0e8"/>
+          <circle id="port-b" r="5" fill="#f4f0e8"/>
+          <circle id="port-c" r="5" fill="#f4f0e8"/>
+        </svg>
+        <div class="canvas-hint">Drag nodes to explore ↗</div>
+        <div class="node node-a" tabindex="0" aria-label="Draggable vocal source 1 node"><small>Vocal source 01</small><strong>Lead vocal · Reference</strong><div class="wave" data-bars="18,9,15,21,12,7,17,22,13,8,16,20,11,7,15,19,12,8,16,21,11,7,14,18"></div></div>
+        <div class="node node-b" tabindex="0" aria-label="Draggable vocal source 2 node"><small>Vocal source 02</small><strong>Double · Aligned</strong><div class="wave" data-bars="10,15,8,19,23,12,7,16,20,11,8,17,22,13,7,15,19,10,8,16,21,12,7,14"></div></div>
+        <div class="node node-c" tabindex="0" aria-label="Draggable processing node"><small>Processing</small><strong>Autotune · Output</strong><div class="wave" data-bars="8,14,20,12,7,17,23,13,8,16,21,11,7,15,19,12,8,17,22,13,7,15,20,10"></div></div>
+        <div class="visual-label">VoxGraph · Visual canvas preview</div>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="wrap">
+        <div class="section-head">
+          <div><div class="section-kicker">Built for vocal workflows</div><h2>Everything connected.</h2></div>
+          <p class="section-intro">From aligning multiple takes to organizing a complex vocal session, keep the workflow visible and connected.</p>
+        </div>
+        <div class="features">
+          <article class="feature">
+            <div class="feature-media"><img src="assets/feature-alignment.jpg" alt="VoxGraph multiple vocal takes alignment" onerror="this.style.display='none'"><span class="placeholder">Feature image 01 · Alignment</span></div>
+            <div class="feature-meta"><div><span class="feature-number">01 / ALIGNMENT</span><h3>Align multiple vocal takes</h3></div></div>
+            <p>Align multiple vocal takes to any reference.</p>
+          </article>
+          <article class="feature">
+            <div class="feature-media"><img src="assets/feature-time-stretching.jpg" alt="VoxGraph time-stretching waveform" onerror="this.style.display='none'"><span class="placeholder">Feature image 02 · Time-stretching</span></div>
+            <div class="feature-meta"><div><span class="feature-number">02 / TIMING</span><h3>Time-stretching</h3></div></div>
+            <p>Adjust vocal timing while keeping your arrangement in sync.</p>
+          </article>
+          <article class="feature">
+            <div class="feature-media"><img src="assets/feature-autotune.jpg" alt="VoxGraph per-source pitch correction" onerror="this.style.display='none'"><span class="placeholder">Feature image 03 · Autotune</span></div>
+            <div class="feature-meta"><div><span class="feature-number">03 / PITCH</span><h3>Pitch correction per source</h3></div></div>
+            <p>Apply pitch correction with autotune to each vocal source, with multi-output routing.</p>
+          </article>
+          <article class="feature">
+            <div class="feature-media"><img src="assets/feature-multi-instance.jpg" alt="VoxGraph multi-instance graph view" onerror="this.style.display='none'"><span class="placeholder">Feature image 04 · Multi-instance</span></div>
+            <div class="feature-meta"><div><span class="feature-number">04 / OVERVIEW</span><h3>Multi-Instance Graph View</h3></div></div>
+            <p>See multiple VoxGraph instances together in one graph view.</p>
+          </article>
+          <article class="feature">
+            <div class="feature-media"><img src="assets/feature-visual-canvas.jpg" alt="VoxGraph visual canvas with connected nodes" onerror="this.style.display='none'"><span class="placeholder">Feature image 05 · Visual canvas</span></div>
+            <div class="feature-meta"><div><span class="feature-number">05 / ORGANIZATION</span><h3>Visual Canvas</h3></div></div>
+            <p>Organize complex vocal arrangements with nodes and connections.</p>
+          </article>
+          <article class="feature">
+            <div class="feature-media"><img src="assets/feature-ara2.jpg" alt="VoxGraph ARA 2 integration in a compatible DAW" onerror="this.style.display='none'"><span class="placeholder">Feature image 06 · ARA 2</span></div>
+            <div class="feature-meta"><div><span class="feature-number">06 / INTEGRATION</span><h3>ARA 2 Support</h3></div></div>
+            <p>Seamless integration with compatible DAWs.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="audio">
+      <div class="wrap">
+        <div class="section-head">
+          <div><div class="section-kicker">Hear the difference</div><h2>Before. After.</h2></div>
+          <p class="section-intro">Audio examples showing the vocal alignment result. Replace the placeholders with SoundCloud embed players.</p>
+        </div>
+        <div class="audio-grid">
+          <article class="audio-card">
+            <h3>Before alignment</h3>
+            <p>Original vocal takes.</p>
+            <!-- Replace with the SoundCloud iframe embed for the BEFORE example. -->
+            <div class="audio-placeholder">SoundCloud embed — Before</div>
+          </article>
+          <article class="audio-card">
+            <h3>After alignment</h3>
+            <p>Aligned vocal takes.</p>
+            <!-- Replace with the SoundCloud iframe embed for the AFTER example. -->
+            <div class="audio-placeholder">SoundCloud embed — After</div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="pricing">
+      <div class="wrap pricing">
+        <div>
+          <div class="section-kicker">Early access</div>
+          <h2>Get ready to align.</h2>
+          <p class="section-intro" style="margin-top:18px">Get VoxGraph at the pre-order price before the planned release delivery date.</p>
+        </div>
+        <div>
+          <div class="price-card">
+            <div class="price-label">VoxGraph · Pre-order</div>
+            <div class="price"><strong>$59.40</strong><del>$99</del></div>
+            <div class="saving">SAVE 40%</div>
+            <!-- Add the real payment / checkout URL when available. -->
+            <a class="button" href="#pricing">Pre-order coming soon <span aria-hidden="true">↗</span></a>
+            <p class="price-note">Secure checkout link will be added here.</p>
+          </div>
+          <div class="delivery">
+            <h3>Planned delivery</h3>
+            <p>Your VoxGraph delivery is planned for:</p>
+            <div class="delivery-date">22 January 2027</div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap footer">
+    <div><strong>VoxGraph</strong> · Alignment tool for every scenario.</div>
+    <div>© 2026 1167LAB. All rights reserved.</div>
+  </footer>
+
+  <script>
+    document.querySelectorAll('.wave').forEach(wave => {
+      const bars = (wave.dataset.bars || '').split(',');
+      bars.forEach(height => {
+        const bar = document.createElement('i');
+        bar.style.height = `${height}px`;
+        wave.appendChild(bar);
+      });
+    });
+
+    // Lightweight interactive product preview: drag the nodes and keep the
+    // connecting wires attached. This is a visual demo, not a real DAW canvas.
+    const canvas = document.querySelector('.hero-visual');
+    const nodes = [...canvas.querySelectorAll('.node')];
+    const svg = canvas.querySelector('.graph-line');
+    const edges = [
+      [nodes[0], nodes[2], canvas.querySelector('#edge-a'), canvas.querySelector('#port-a'), canvas.querySelector('#port-c')],
+      [nodes[1], nodes[2], canvas.querySelector('#edge-b'), canvas.querySelector('#port-b'), canvas.querySelector('#port-c')]
+    ];
+
+    function centerInSvg(node) {
+      const c = canvas.getBoundingClientRect();
+      const n = node.getBoundingClientRect();
+      return {
+        x: ((n.left + n.width / 2 - c.left) / c.width) * 1000,
+        y: ((n.top + n.height / 2 - c.top) / c.height) * 560
+      };
+    }
+
+    function updateWires() {
+      edges.forEach(([from, to, path, startDot, endDot]) => {
+        const a = centerInSvg(from);
+        const b = centerInSvg(to);
+        const bend = Math.max(45, Math.abs(b.y - a.y) * .48);
+        const direction = b.y >= a.y ? 1 : -1;
+        path.setAttribute('d', `M ${a.x} ${a.y} C ${a.x} ${a.y + bend * direction}, ${b.x} ${b.y - bend * direction}, ${b.x} ${b.y}`);
+        startDot.setAttribute('cx', a.x);
+        startDot.setAttribute('cy', a.y);
+        endDot.setAttribute('cx', b.x);
+        endDot.setAttribute('cy', b.y);
+      });
+    }
+
+    let active = null;
+    nodes.forEach(node => {
+      node.addEventListener('pointerdown', event => {
+        if (event.button !== 0) return;
+        const rect = node.getBoundingClientRect();
+        const bounds = canvas.getBoundingClientRect();
+        active = {
+          node,
+          pointerId: event.pointerId,
+          offsetX: event.clientX - rect.left,
+          offsetY: event.clientY - rect.top,
+          bounds
+        };
+        node.setPointerCapture(event.pointerId);
+        node.classList.add('dragging');
+        event.preventDefault();
+      });
+
+      node.addEventListener('pointermove', event => {
+        if (!active || active.node !== node || active.pointerId !== event.pointerId) return;
+        const c = canvas.getBoundingClientRect();
+        const n = node.getBoundingClientRect();
+        const maxX = c.width - n.width - 8;
+        const maxY = c.height - n.height - 8;
+        const x = Math.max(8, Math.min(maxX, event.clientX - c.left - active.offsetX));
+        const y = Math.max(8, Math.min(maxY, event.clientY - c.top - active.offsetY));
+        node.style.left = `${x / c.width * 100}%`;
+        node.style.top = `${y / c.height * 100}%`;
+        node.style.right = 'auto';
+        node.style.bottom = 'auto';
+        updateWires();
+      });
+
+      const stopDrag = event => {
+        if (!active || active.node !== node || active.pointerId !== event.pointerId) return;
+        node.classList.remove('dragging');
+        active = null;
+      };
+      node.addEventListener('pointerup', stopDrag);
+      node.addEventListener('pointercancel', stopDrag);
+    });
+
+    window.addEventListener('resize', updateWires);
+    requestAnimationFrame(updateWires);
+  </script>
 </body>
 </html>
