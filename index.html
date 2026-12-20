@@ -86,9 +86,9 @@
     .node strong { font-size: 12px; font-weight: 650; }
     .wave { height: 22px; display: flex; align-items: center; gap: 3px; margin-top: 10px; }
     .wave i { display: block; width: 3px; border-radius: 3px; background: #bdbdbd; opacity: .8; }
-    .node-a { left: 9%; top: 17%; }
-    .node-b { right: 10%; top: 18%; }
-    .node-c { left: 39%; bottom: 13%; }
+    .node-a { left: 6%; top: 15%; }
+    .node-b { left: 6%; top: 60%; }
+    .node-c { left: 61%; top: 36%; }
     .node.dragging { cursor: grabbing; z-index: 5; border-color: #eeeeee; box-shadow: 0 18px 42px rgba(0,0,0,.42); }
     .canvas-hint {
       position: absolute; top: 17px; right: 20px; z-index: 3;
@@ -158,8 +158,8 @@
       .node { width: 132px; padding: 10px; }
       .node strong { font-size: 10px; }
       .node-a { left: 4%; top: 15%; }
-      .node-b { right: 4%; top: 15%; }
-      .node-c { left: calc(50% - 66px); bottom: 10%; }
+      .node-b { left: 4%; top: 62%; }
+      .node-c { left: calc(100% - 146px); top: 38%; }
       .section-head { display: block; }
       .section-intro { margin-top: 18px; }
       section { padding: 76px 0; }
@@ -190,7 +190,7 @@
       box-shadow: 0 24px 70px rgba(0,0,0,.28);
     }
     .hero-visual::before {
-      content: "MAKE SOME NOISE";
+      content: "LESS EDITING, MORE CREATING";
       position: absolute; z-index: 2; top: 18px; left: 22px;
       padding: 7px 12px; color: #171717; background: #ffb36f;
       font-size: 10px; font-weight: 800; letter-spacing: .12em;
@@ -211,17 +211,16 @@
     .node:nth-of-type(1) { background: #f3a35f !important; color: #181818 !important; }
     .node:nth-of-type(2) { background: #7bc5f4 !important; color: #171717 !important; }
     .node:nth-of-type(3) { background: #c5a1ed !important; color: #171717 !important; }
-    .node small { color: rgba(0,0,0,.65) !important; }
+    .node small { color: rgba(255,255,255,.62) !important; }
+    .node-a small { color: rgba(0,0,0,.65) !important; }
     .node.dragging { border-color: #fff !important; }
     .feature {
-      background: linear-gradient(145deg, rgba(255,255,255,.035), rgba(255,255,255,.012));
-      border-radius: 10px 18px 12px 16px !important;
+      background: transparent;
+      border: 1px solid var(--line);
+      border-radius: 14px;
     }
-    .feature:nth-child(3n+1) { border-top: 3px solid #ff9858; }
-    .feature:nth-child(3n+2) { border-top: 3px solid #78bff0; }
-    .feature:nth-child(3n) { border-top: 3px solid #b99ae8; }
     .feature-media {
-      border-radius: 8px 15px 9px 13px !important;
+      border-radius: 9px;
       background-color: #202020;
     }
     .feature-number { color: #ffad70 !important; font-weight: 700; }
@@ -281,9 +280,10 @@
       <!-- Replace this illustrative graph with the main VoxGraph product screenshot when available. -->
       <div class="hero-visual" role="img" aria-label="Illustrative node graph representing a vocal arrangement">
         <div class="visual-grid"></div>
-        <svg class="graph-line" viewBox="0 0 1000 560" preserveAspectRatio="none" aria-hidden="true">
+        <svg class="graph-line" viewBox="0 0 1000 560" aria-hidden="true">
           <path id="edge-a" d="" fill="none" stroke="#9b9b9b" stroke-width="2" stroke-opacity=".7"/>
           <path id="edge-b" d="" fill="none" stroke="#9b9b9b" stroke-width="2" stroke-opacity=".7"/>
+          <path id="edge-c" d="" fill="none" stroke="#9b9b9b" stroke-width="2" stroke-opacity=".7"/>
           <circle id="port-a" r="5" fill="#f4f0e8"/>
           <circle id="port-b" r="5" fill="#f4f0e8"/>
           <circle id="port-c" r="5" fill="#f4f0e8"/>
@@ -407,20 +407,39 @@
     const nodes = [...canvas.querySelectorAll('.node')];
     const svg = canvas.querySelector('.graph-line');
     const edges = [
+      // source 2 -> source 1
+      [nodes[1], nodes[0], canvas.querySelector('#edge-c'), canvas.querySelector('#port-b'), canvas.querySelector('#port-a')],
+      // source 1 -> autotune
       [nodes[0], nodes[2], canvas.querySelector('#edge-a'), canvas.querySelector('#port-a'), canvas.querySelector('#port-c')],
+      // source 2 -> autotune
       [nodes[1], nodes[2], canvas.querySelector('#edge-b'), canvas.querySelector('#port-b'), canvas.querySelector('#port-c')]
     ];
 
+    // Titik elektron yang mengalir di sepanjang kabel (mati kalau pengguna memilih reduced motion).
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const SVGNS = 'http://www.w3.org/2000/svg';
+    const electrons = [];
+    if (!reduceMotion) {
+      edges.forEach((edge, i) => {
+        for (let k = 0; k < 2; k++) {
+          const dot = document.createElementNS(SVGNS, 'circle');
+          dot.setAttribute('r', '3');
+          dot.setAttribute('fill', '#ffc08a');
+          dot.setAttribute('stroke', 'rgba(255,139,69,.35)');
+          dot.setAttribute('stroke-width', '5');
+          svg.appendChild(dot);
+          electrons.push({ dot, path: edge[2], phase: k / 2 + i * .17, length: 0 });
+        }
+      });
+    }
+
+    // Koordinat dalam piksel layout (tidak terpengaruh rotasi kartu), supaya titik tetap bulat.
     function centerInSvg(node) {
-      const c = canvas.getBoundingClientRect();
-      const n = node.getBoundingClientRect();
-      return {
-        x: ((n.left + n.width / 2 - c.left) / c.width) * 1000,
-        y: ((n.top + n.height / 2 - c.top) / c.height) * 560
-      };
+      return { x: node.offsetLeft + node.offsetWidth / 2, y: node.offsetTop + node.offsetHeight / 2 };
     }
 
     function updateWires() {
+      svg.setAttribute('viewBox', `0 0 ${canvas.clientWidth} ${canvas.clientHeight}`);
       edges.forEach(([from, to, path, startDot, endDot]) => {
         const a = centerInSvg(from);
         const b = centerInSvg(to);
@@ -432,6 +451,27 @@
         endDot.setAttribute('cx', b.x);
         endDot.setAttribute('cy', b.y);
       });
+      electrons.forEach(e => { e.length = e.path.getTotalLength(); });
+    }
+
+    // Animasi hanya jalan saat kanvas terlihat di layar, agar tidak membebani CPU.
+    let visible = true;
+    function animateElectrons(now) {
+      requestAnimationFrame(animateElectrons);
+      if (visible) {
+        const t = now / 2600;
+        electrons.forEach(e => {
+          if (!e.length) return;
+          const p = e.path.getPointAtLength(((t + e.phase) % 1) * e.length);
+          e.dot.setAttribute('cx', p.x);
+          e.dot.setAttribute('cy', p.y);
+        });
+      }
+    }
+    updateWires();
+    if (electrons.length) {
+      new IntersectionObserver(entries => { visible = entries[0].isIntersecting; }).observe(canvas);
+      requestAnimationFrame(animateElectrons);
     }
 
     let active = null;
@@ -477,6 +517,7 @@
     });
 
     window.addEventListener('resize', updateWires);
+    window.addEventListener('load', updateWires);
     requestAnimationFrame(updateWires);
   </script>
 </body>
